@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="uk" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NeuroVision | Аналіз сцен</title>
+    <style>
+        /* Чисті кольори для Темної та Світлої теми */
+        :root {
+            --bg-color: #ffffff;
+            --text-color: #000000;
+            --text-muted: #666666;
+            --card-bg: #f9f9f9;
+            --primary: #000000;
+            --primary-hover: #333333;
+            --header-bg: rgba(255, 255, 255, 0.85);
+            --border-color: #e5e5e5;
+            --badge-bg: #f0f0f0;
+            --badge-text: #000000;
+            --shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+            --shadow-hover: 0 20px 40px rgba(0, 0, 0, 0.15);
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #000000;
+            --text-color: #ffffff;
+            --text-muted: #aaaaaa;
+            --card-bg: #111111;
+            --primary: #ffffff;
+            --primary-hover: #cccccc;
+            --header-bg: rgba(0, 0, 0, 0.85);
+            --border-color: #333333;
+            --badge-bg: #222222;
+            --badge-text: #ffffff;
+            --shadow: 0 10px 30px rgba(255, 255, 255, 0.05);
+            --shadow-hover: 0 20px 40px rgba(255, 255, 255, 0.1);
+        }
+
+        * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Inter', 'Segoe UI', sans-serif;
+            background-color: var(--bg-color); color: var(--text-color);
+            margin: 0; padding: 0; display: flex; flex-direction: column; min-height: 100vh;
+            transition: background-color 0.3s, color 0.3s;
+            overflow-x: hidden;
+        }
+        
+        /* Хедер */
+        header {
+            position: sticky; top: 0; z-index: 1000;
+            background: var(--header-bg); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border-color); padding: 1.5rem 5%;
+            display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.03);
+            transition: background 0.3s, border-color 0.3s;
+        }
+
+        /* Логотип */
+        .logo-wrapper { display: flex; align-items: center; gap: 15px; text-decoration: none; }
+        .logo-img { height: 42px; width: auto; }
+        .logo-text { font-size: 1.8rem; font-weight: 900; color: var(--text-color); letter-spacing: -0.5px; }
+        [data-theme="dark"] .logo-light { display: none; }
+        [data-theme="light"] .logo-dark { display: none; }
+
+        /* Навігація */
+        .nav-center { display: flex; gap: 35px; align-items: center; justify-content: center; }
+        .nav-center a { text-decoration: none; color: var(--text-color); font-weight: 600; font-size: 1.05rem; transition: opacity 0.2s; }
+        .nav-center a:hover { opacity: 0.6; }
+
+        /* Кастомний повзунок з іконками */
+        .theme-switch { position: relative; display: inline-block; width: 68px; height: 34px; }
+        .theme-switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+            background-color: var(--card-bg); border: 1px solid var(--border-color);
+            border-radius: 34px; transition: .4s; display: flex; align-items: center; justify-content: space-between; padding: 0 8px;
+        }
+        .slider-circle {
+            position: absolute; content: ""; height: 26px; width: 26px; left: 3px; bottom: 3px;
+            background-color: var(--primary); border-radius: 50%; transition: .4s; z-index: 2;
+        }
+        input:checked + .slider .slider-circle { transform: translateX(34px); }
+        .icon-sun, .icon-moon { width: 18px; height: 18px; fill: var(--text-muted); z-index: 1; }
+        [data-theme="dark"] .icon-moon { fill: #000; } 
+        [data-theme="light"] .icon-sun { fill: #fff; } 
+
+        /* Випадаючий список мов з невидимим "містком" */
+        .dropdown { position: relative; display: inline-block; }
+        .dropdown::after { content: ''; position: absolute; top: 100%; left: 0; width: 100%; height: 15px; background: transparent; }
+        
+        .dropbtn {
+            background: none; border: 1px solid var(--border-color); color: var(--text-color);
+            padding: 8px 16px; font-size: 1.05rem; border-radius: 8px; cursor: pointer;
+            display: flex; align-items: center; gap: 8px; font-family: inherit; font-weight: 700;
+        }
+        .dropdown-content {
+            display: none; position: absolute; right: 0; top: calc(100% + 8px); background-color: var(--card-bg);
+            min-width: 150px; box-shadow: var(--shadow-hover); border-radius: 12px;
+            border: 1px solid var(--border-color); overflow: hidden; z-index: 1000;
+        }
+        .dropdown-content a { color: var(--text-color); padding: 12px 20px; text-decoration: none; display: flex; align-items: center; gap: 10px; font-size: 1rem; font-weight: 500;}
+        .dropdown-content a:hover { background-color: var(--border-color); }
+        .dropdown:hover .dropdown-content { display: block; }
+
+        /* Основні секції */
+        section { padding: 6rem 5%; display: flex; flex-direction: column; align-items: center; width: 100%; position: relative; }
+        .section-title { font-size: 3.5rem; font-weight: 900; margin-bottom: 4rem; text-align: center; letter-spacing: -1px; z-index: 2; }
+
+        /* --- 3D КАРТКИ (Flip Cards) --- */
+        .info-container { 
+            display: flex; justify-content: center; gap: 3rem; flex-wrap: wrap; 
+            width: 100%; max-width: 1200px; z-index: 2;
+        }
+        .flip-card {
+            background-color: transparent; width: 340px; height: 460px; perspective: 1000px; cursor: pointer;
+        }
+        .flip-card-inner {
+            position: relative; width: 100%; height: 100%; text-align: center;
+            transition: transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform-style: preserve-3d;
+        }
+        .flip-card:hover .flip-card-inner { transform: rotateY(180deg); }
+        
+        .flip-card-front, .flip-card-back {
+            position: absolute; width: 100%; height: 100%; backface-visibility: hidden;
+            border-radius: 24px; display: flex; flex-direction: column; justify-content: center; align-items: center;
+            padding: 3rem; box-shadow: var(--shadow); border: 1px solid var(--border-color);
+        }
+        
+        .flip-card-front { background-color: var(--card-bg); color: var(--text-color); }
+        .flip-card-front h3 { font-size: 2.2rem; margin: 0; }
+        .flip-icon { width: 80px; height: 80px; margin-bottom: 20px; fill: var(--primary); }
+
+        .flip-card-back { background-color: var(--primary); color: var(--bg-color); transform: rotateY(180deg); border: none; }
+        .flip-card-back h3 { font-size: 1.8rem; margin-top: 0; margin-bottom: 1.5rem; border-bottom: 2px solid var(--bg-color); padding-bottom: 10px; }
+        .flip-card-back p { font-size: 1.1rem; line-height: 1.7; margin: 0; opacity: 0.9; }
+
+        /* --- БЛОК: ЯК ЦЕ ПРАЦЮЄ --- */
+        .steps-wrapper {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 2rem;
+            width: 100%; max-width: 1000px; z-index: 2; margin-bottom: 5rem;
+        }
+        .step-card { background: transparent; text-align: center; padding: 2rem; }
+        .step-num {
+            width: 60px; height: 60px; background: var(--primary); color: var(--bg-color);
+            border-radius: 50%; display: flex; justify-content: center; align-items: center;
+            font-size: 1.8rem; font-weight: 900; margin: 0 auto 1.5rem auto; box-shadow: var(--shadow);
+        }
+        .step-card h4 { font-size: 1.5rem; margin: 0 0 1rem 0; color: var(--text-color); }
+        .step-card p { color: var(--text-muted); line-height: 1.6; font-size: 1.05rem; margin: 0; }
+
+        .cta-container { text-align: center; max-width: 900px; margin: 2rem 0; z-index: 2; }
+        .cta-container p { font-size: 1.4rem; color: var(--text-muted); line-height: 1.7; margin-bottom: 3rem; }
+        
+        /* Кнопки */
+        .btn {
+            background-color: var(--primary); color: var(--bg-color); border: 2px solid var(--primary); text-decoration: none;
+            padding: 18px 40px; border-radius: 12px; font-size: 1.2rem; display: inline-block;
+            cursor: pointer; font-weight: 700; transition: all 0.3s;
+        }
+        .btn:hover { background-color: transparent; color: var(--primary); }
+        .btn-outline { background-color: transparent; border: 2px dashed var(--border-color); color: var(--text-color); }
+        .btn-outline:hover { background-color: var(--primary); color: var(--bg-color); border-style: solid; }
+
+        /* Аналізатор */
+        .analyzer-wrapper { width: 100%; display: flex; justify-content: center; z-index: 2; }
+        .analyzer-box { 
+            background: var(--card-bg); padding: 5rem; border-radius: 30px; 
+            box-shadow: var(--shadow-hover); width: 100%; max-width: 1200px; 
+            text-align: center; border: 1px solid var(--border-color); 
+        }
+        .upload-area { border-radius: 20px; padding: 5rem 2rem; margin: 2rem 0; transition: all 0.3s; background: var(--bg-color); border: 2px dashed var(--border-color); }
+        .upload-area:hover { border-color: var(--primary); }
+        input[type="file"] { display: none; }
+        
+        #resultContainer { margin-top: 4rem; display: none; text-align: left; }
+        #resultImg { width: 100%; border-radius: 16px; margin-bottom: 2.5rem; border: 1px solid var(--border-color); box-shadow: var(--shadow); }
+        .stats-row { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 2.5rem; justify-content: center;}
+        .stat-badge { background-color: var(--badge-bg); border: 1px solid var(--border-color); color: var(--badge-text); padding: 10px 20px; border-radius: 30px; font-weight: 700; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+        .stat-badge span { background: var(--primary); color: var(--bg-color); padding: 4px 12px; border-radius: 15px; font-size: 1rem; }
+        .analysis-text { background-color: var(--bg-color); border-left: 5px solid var(--primary); padding: 25px; border-radius: 0 12px 12px 0; font-size: 1.2rem; line-height: 1.7; border: 1px solid var(--border-color); border-left-width: 5px; }
+
+        /* Модальне вікно для контактів */
+        .modal {
+            display: none; position: fixed; z-index: 2000; left: 0; top: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.8); backdrop-filter: blur(10px);
+            align-items: center; justify-content: center; opacity: 0; transition: opacity 0.3s ease;
+        }
+        .modal.show { opacity: 1; }
+        .modal-content {
+            background-color: var(--bg-color); border: 1px solid var(--border-color); border-radius: 24px;
+            padding: 4rem; width: 90%; max-width: 600px; text-align: center; position: relative;
+            box-shadow: var(--shadow-hover); transform: translateY(-30px); transition: transform 0.3s ease;
+        }
+        .modal.show .modal-content { transform: translateY(0); }
+        .close-btn {
+            position: absolute; top: 20px; right: 30px; color: var(--text-muted); font-size: 40px;
+            font-weight: bold; cursor: pointer; transition: color 0.2s; line-height: 1;
+        }
+        .close-btn:hover { color: var(--text-color); }
+        .contact-item { font-size: 1.3rem; margin: 20px 0; font-weight: 600; padding: 20px; background: var(--card-bg); border-radius: 16px; border: 1px solid var(--border-color); }
+        .contact-item a { color: var(--text-color); text-decoration: none; transition: opacity 0.2s; }
+        .contact-item a:hover { opacity: 0.6; }
+
+        /* Футер */
+        footer { background-color: var(--card-bg); border-top: 1px solid var(--border-color); color: var(--text-muted); text-align: center; padding: 3rem 0; font-size: 1rem; font-weight: 500; z-index: 2; position: relative; }
+        
+        .loader { display: none; border: 5px solid var(--border-color); border-top: 5px solid var(--primary); border-radius: 50%; width: 50px; height: 50px; animation: spin 1s linear infinite; margin: 40px auto; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        @media (max-width: 900px) {
+            header { grid-template-columns: 1fr; gap: 20px; text-align: center; }
+            .nav-center { flex-wrap: wrap; }
+            .section-title { font-size: 2.5rem; }
+            .flip-card { width: 100%; max-width: 340px; }
+            .analyzer-box { padding: 2rem; }
+        }
+    </style>
+</head>
+<body id="top">
+
+    <header>
+        <div style="flex: 1; display: flex; justify-content: flex-start;">
+            <a href="#top" class="logo-wrapper">
+                <img src="logo-white.png?v=3" alt="NeuroVision Logo" class="logo-img logo-light">
+                <img src="logo-black.png?v=3" alt="NeuroVision Logo" class="logo-img logo-dark">
+                <span class="logo-text">NeuroVision</span>
+            </a>
+        </div>
+        
+        <div class="nav-center">
+            <a href="#info" id="nav-about">Про проєкт</a>
+            <a href="javascript:void(0)" onclick="openModal()" id="nav-contact">Контакти</a>
+            
+            <label class="theme-switch" title="Змінити тему">
+                <input type="checkbox" id="themeSlider" onchange="toggleTheme()">
+                <span class="slider">
+                    <svg class="icon-sun" viewBox="0 0 24 24"><path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58c-.39-.39-1.03-.39-1.41 0-.39.39-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37c-.39-.39-1.03-.39-1.41 0-.39.39-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0 .39-.39.39-1.03 0-1.41l-1.06-1.06zm1.06-10.96c.39-.39.39-1.03 0-1.41-.39-.39-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06zM7.05 18.36c.39-.39.39-1.03 0-1.41-.39-.39-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06z"/></svg>
+                    <svg class="icon-moon" viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9c0-.46-.04-.92-.1-1.36-.98 1.37-2.58 2.26-4.4 2.26-2.98 0-5.4-2.42-5.4-5.4 0-1.81.89-3.42 2.26-4.4-.44-.06-.9-.1-1.36-.1z"/></svg>
+                    <span class="slider-circle"></span>
+                </span>
+            </label>
+
+            <div class="dropdown">
+                <button class="dropbtn" id="currentLangBtn">🇺🇦 UK <span>▼</span></button>
+                <div class="dropdown-content">
+                    <a href="javascript:void(0)" onclick="setLang('uk')">🇺🇦 Українська</a>
+                    <a href="javascript:void(0)" onclick="setLang('en')">🇬🇧 English</a>
+                    <a href="javascript:void(0)" onclick="setLang('ru')">🇷🇺 Русский</a>
+                </div>
+            </div>
+        </div>
+
+        <div style="flex: 1;"></div>
+    </header>
+
+    <section id="info">
+        <h2 class="section-title" id="info-title">Аналіз зображень майбутнього</h2>
+        
+        <div class="info-container">
+            <div class="flip-card">
+                <div class="flip-card-inner">
+                    <div class="flip-card-front">
+                        <svg class="flip-icon" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z"/></svg>
+                        <h3 id="card1-title-front">Про нас</h3>
+                    </div>
+                    <div class="flip-card-back">
+                        <h3 id="card1-title-back">Про нас</h3>
+                        <p id="card1-text">Цей проєкт створений у рамках виробничої практики для демонстрації можливостей сучасного комп'ютерного зору. Ми об'єднуємо теоретичні знання з практичною реалізацією веб-технологій.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flip-card">
+                <div class="flip-card-inner">
+                    <div class="flip-card-front">
+                        <svg class="flip-icon" viewBox="0 0 24 24"><path d="M12 2L2 12h3v8h6v-6h2v6h6v-8h3L12 2zm0 2.83L19.17 12h-2v6h-2v-6h-6v6H7.17v-6h-2L12 4.83z"/></svg>
+                        <h3 id="card2-title-front">Наша мета</h3>
+                    </div>
+                    <div class="flip-card-back">
+                        <h3 id="card2-title-back">Наша мета</h3>
+                        <p id="card2-text">Спростити взаємодію людини та штучного інтелекту, надаючи швидкий, точний та зручний інструмент для автоматичного розпізнавання об'єктів у повсякденному житті.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flip-card">
+                <div class="flip-card-inner">
+                    <div class="flip-card-front">
+                        <svg class="flip-icon" viewBox="0 0 24 24"><path d="M21 2H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h7v2H8v2h8v-2h-2v-2h7c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H3V4h18v12z"/></svg>
+                        <h3 id="card3-title-front">Технології</h3>
+                    </div>
+                    <div class="flip-card-back">
+                        <h3 id="card3-title-back">Технології</h3>
+                        <p id="card3-text">Це інтелектуальний веб-додаток, який використовує передові алгоритми нейромереж (архітектура YOLOv8) для миттєвої сегментації та класифікації об'єктів на зображенні.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="how-it-works" style="background-color: var(--card-bg); border-top: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color);">
+        <h2 class="section-title" id="how-title">Як це працює?</h2>
+        <div class="steps-wrapper">
+            <div class="step-card">
+                <div class="step-num">1</div>
+                <h4 id="step1-title">Завантаження</h4>
+                <p id="step1-text">Оберіть фотографію на вашому пристрої та завантажте її у систему. Формат та розмір можуть бути будь-якими.</p>
+            </div>
+            <div class="step-card">
+                <div class="step-num">2</div>
+                <h4 id="step2-title">Аналіз ШІ</h4>
+                <p id="step2-text">Нейромережа YOLOv8 сканує зображення, знаходить об'єкти та формує піксельні маски для їх точного виділення.</p>
+            </div>
+            <div class="step-card">
+                <div class="step-num">3</div>
+                <h4 id="step3-title">Результат</h4>
+                <p id="step3-text">Отримайте оброблене фото з чіткими контурами, підписами знайдених об'єктів та детальним текстовим звітом.</p>
+            </div>
+        </div>
+
+        <div class="cta-container">
+            <p id="cta-text">Готові побачити штучний інтелект у дії? Завантажте своє фото просто зараз та дізнайтеся, як нейромережа сприймає та аналізує цей світ.</p>
+            <a href="#analyze" class="btn" id="cta-btn">Перейти до аналізу</a>
+        </div>
+    </section>
+
+    <section id="analyze">
+        <h2 class="section-title" id="analyze-title">Аналізатор сцен</h2>
+        <div class="analyzer-wrapper">
+            <div class="analyzer-box">
+                <div class="upload-area">
+                    <label class="btn btn-outline" for="fileInput" id="label-choose" style="margin: 0; padding: 25px 50px; border-radius: 16px;">
+                        📁 Обрати фотографію
+                    </label>
+                    <input type="file" id="fileInput" accept="image/*">
+                    <p id="fileName" style="color: var(--text-muted); margin-top: 25px; font-size: 1.1rem;">Файл не обрано</p>
+                </div>
+
+                <button id="uploadBtn" class="btn" style="width: 100%; max-width: 600px; padding: 20px;">Запустити нейромережу</button>
+                <div class="loader" id="loader"></div>
+
+                <div id="resultContainer">
+                    <h3 id="result-title" style="text-align: center; margin-bottom: 2rem; font-size: 1.8rem;">Результат розпізнавання:</h3>
+                    <img id="resultImg" alt="Результат">
+                    <div class="stats-row" id="statsRow"></div>
+                    <div class="analysis-text" id="analysisText"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div id="contactModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal()">&times;</span>
+            <h2 id="contact-title" style="margin-top: 0; color: var(--text-color); font-size: 2.5rem; letter-spacing: -1px;">Зв'язатися з нами</h2>
+            <p id="contact-text" style="color: var(--text-muted); margin-bottom: 3rem; font-size: 1.2rem; line-height: 1.6;">Маєте запитання щодо проєкту або пропозиції щодо співпраці? Зв'яжіться зі мною напряму.</p>
+            <div class="contact-item">
+                📞 <a href="tel:+380664758048">+380 66 475 8048</a>
+            </div>
+            <div class="contact-item">
+                ✉️ <a href="mailto:k1ngzhenia192@gmail.com">k1ngzhenia192@gmail.com</a>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <p id="footer-text">© 2026 НУ «Одеська політехніка». Інтелектуальна система аналізу зображень.</p>
+    </footer>
+
+    <script>
+        // --- ТЕМА (Сонце/Місяць) ---
+        const htmlEl = document.documentElement;
+        const themeSlider = document.getElementById('themeSlider');
+        
+        if (localStorage.getItem('theme') === 'dark') {
+            htmlEl.setAttribute('data-theme', 'dark');
+            themeSlider.checked = true;
+        }
+
+        function toggleTheme() {
+            if (themeSlider.checked) {
+                htmlEl.setAttribute('data-theme', 'dark');
+                localStorage.setItem('theme', 'dark');
+            } else {
+                htmlEl.setAttribute('data-theme', 'light');
+                localStorage.setItem('theme', 'light');
+            }
+        }
+
+        // --- МОДАЛЬНЕ ВІКНО КОНТАКТІВ ---
+        const modal = document.getElementById("contactModal");
+        
+        function openModal() {
+            modal.style.display = "flex";
+            setTimeout(() => modal.classList.add("show"), 10);
+        }
+        
+        function closeModal() {
+            modal.classList.remove("show");
+            setTimeout(() => modal.style.display = "none", 300);
+        }
+
+        window.onclick = function(event) {
+            if (event.target == modal) {
+                closeModal();
+            }
+        }
+
+        // --- МУЛЬТИМОВНІСТЬ ---
+        let currentLang = 'uk'; 
+
+        const i18n = {
+            uk: {
+                logo_title: "🇺🇦 UK", nav_about: "Про проєкт", nav_contact: "Контакти",
+                info_title: "Аналіз зображень майбутнього",
+                card1_title_front: "Про нас", card1_title_back: "Про нас", card1_text: "Цей проєкт створений у рамках виробничої практики для демонстрації можливостей сучасного комп'ютерного зору. Ми об'єднуємо теоретичні знання з практичною реалізацією веб-технологій.",
+                card2_title_front: "Наша мета", card2_title_back: "Наша мета", card2_text: "Спростити взаємодію людини та штучного інтелекту, надаючи швидкий, точний та зручний інструмент для автоматичного розпізнавання об'єктів у повсякденному житті.",
+                card3_title_front: "Технології", card3_title_back: "Технології", card3_text: "Це інтелектуальний веб-додаток, який використовує передові алгоритми нейромереж (архітектура YOLOv8) для миттєвої сегментації та класифікації об'єктів на зображенні.",
+                how_title: "Як це працює?",
+                step1_title: "Завантаження", step1_text: "Оберіть фотографію на вашому пристрої та завантажте її у систему. Формат та розмір можуть бути будь-якими.",
+                step2_title: "Аналіз ШІ", step2_text: "Нейромережа YOLOv8 сканує зображення, знаходить об'єкти та формує піксельні маски для їх точного виділення.",
+                step3_title: "Результат", step3_text: "Отримайте оброблене фото з чіткими контурами, підписами знайдених об'єктів та детальним текстовим звітом.",
+                cta_text: "Готові побачити штучний інтелект у дії? Завантажте своє фото просто зараз та дізнайтеся, як нейромережа сприймає та аналізує цей світ.", cta_btn: "Перейти до аналізу",
+                analyze_title: "Аналізатор сцен", choose: "📁 Обрати фотографію", no_file: "Файл не обрано", analyze_btn: "Запустити нейромережу", result_title: "Результат розпізнавання:",
+                analysis_prefix: "Детальний аналіз показав, що на цьому зображенні можна побачити: ", analysis_empty: "На жаль, на цьому зображенні не виявлено знайомих об'єктів.", error: "Сталася помилка при обробці.",
+                contact_title: "Зв'язатися з нами", contact_text: "Маєте запитання щодо проєкту або пропозиції щодо співпраці? Зв'яжіться зі мною напряму.",
+                footer: "© 2026 НУ «Одеська політехніка». Інтелектуальна система аналізу зображень."
+            },
+            ru: {
+                logo_title: "🇷🇺 RU", nav_about: "О проекте", nav_contact: "Контакты",
+                info_title: "Анализ изображений будущего",
+                card1_title_front: "О нас", card1_title_back: "О нас", card1_text: "Этот проект создан в рамках производственной практики для демонстрации возможностей современного компьютерного зрения. Мы объединяем теорию с веб-технологиями.",
+                card2_title_front: "Наша цель", card2_title_back: "Наша цель", card2_text: "Упростить взаимодействие человека и ИИ, предоставляя быстрый и точный инструмент для автоматического распознавания объектов в повседневной жизни.",
+                card3_title_front: "Технологии", card3_title_back: "Технологии", card3_text: "Это интеллектуальное веб-приложение, использующее алгоритмы нейросетей (YOLOv8) для мгновенной сегментации и классификации объектов на фото.",
+                how_title: "Как это работает?",
+                step1_title: "Загрузка", step1_text: "Выберите фотографию на вашем устройстве и загрузите ее в систему. Формат и размер могут быть любыми.",
+                step2_title: "Анализ ИИ", step2_text: "Нейросеть YOLOv8 сканирует изображение, находит объекты и формирует пиксельные маски для их точного выделения.",
+                step3_title: "Результат", step3_text: "Получите обработанное фото с четкими контурами, подписями найденных объектов и детальным текстовым отчетом.",
+                cta_text: "Готовы увидеть ИИ в действии? Загрузите свое фото прямо сейчас и узнайте, как нейросеть воспринимает этот мир.", cta_btn: "Перейти к анализу",
+                analyze_title: "Анализатор сцен", choose: "📁 Выбрать фотографию", no_file: "Файл не выбран", analyze_btn: "Запустить нейросеть", result_title: "Результат распознавания:",
+                analysis_prefix: "Детальный анализ показал, что на этом изображении можно увидеть: ", analysis_empty: "К сожалению, на этом изображении не обнаружено знакомых объектов.", error: "Произошла ошибка.",
+                contact_title: "Связаться с нами", contact_text: "Есть вопросы по проекту или предложения о сотрудничестве? Свяжитесь со мной напрямую.",
+                footer: "© 2026 НУ «Одесская политехника». Интеллектуальная система анализа изображений."
+            },
+            en: {
+                logo_title: "🇬🇧 EN", nav_about: "About", nav_contact: "Contacts",
+                info_title: "Future of Image Analysis",
+                card1_title_front: "About Us", card1_title_back: "About Us", card1_text: "This project was created as part of an industrial internship to demonstrate the capabilities of modern computer vision. We combine theory with web technologies.",
+                card2_title_front: "Our Goal", card2_title_back: "Our Goal", card2_text: "To simplify human-AI interaction by providing a fast and accurate tool for automatic object recognition in everyday life.",
+                card3_title_front: "Technologies", card3_title_back: "Technologies", card3_text: "It is an intelligent web application that uses advanced neural network algorithms (YOLOv8) for instant object segmentation and classification.",
+                how_title: "How it works?",
+                step1_title: "Upload", step1_text: "Select a photo on your device and upload it to the system. Format and size can be any.",
+                step2_title: "AI Analysis", step2_text: "The YOLOv8 neural network scans the image, finds objects, and forms pixel masks for their exact outline.",
+                step3_title: "Result", step3_text: "Get the processed photo with clear contours, labels of found objects, and a detailed text report.",
+                cta_text: "Ready to see AI in action? Upload your photo right now and find out how the neural network perceives this world.", cta_btn: "Go to Analysis",
+                analyze_title: "Scene Analyzer", choose: "📁 Choose a photo", no_file: "No file selected", analyze_btn: "Run Neural Network", result_title: "Recognition Result:",
+                analysis_prefix: "A detailed analysis revealed that in this image we can see: ", analysis_empty: "Unfortunately, no familiar objects were detected in this image.", error: "An error occurred.",
+                contact_title: "Contact Us", contact_text: "Have questions about the project or partnership proposals? Contact me directly.",
+                footer: "© 2026 Odesa Polytechnic. Intelligent Image Analysis System."
+            }
+        };
+
+        const objectDict = {
+            "person": { uk: "людина", ru: "человек", en: "person" }, "car": { uk: "автомобіль", ru: "автомобиль", en: "car" },
+            "dog": { uk: "собака", ru: "собака", en: "dog" }, "cat": { uk: "кіт", ru: "кошка", en: "cat" },
+            "bird": { uk: "птах", ru: "птица", en: "bird" }, "tv": { uk: "телевізор", ru: "телевизор", en: "tv" },
+            "laptop": { uk: "ноутбук", ru: "ноутбук", en: "laptop" }, "cell phone": { uk: "телефон", ru: "телефон", en: "cell phone" },
+            "bottle": { uk: "пляшка", ru: "бутылка", en: "bottle" }, "chair": { uk: "стілець", ru: "стул", en: "chair" },
+            "bicycle": { uk: "велосипед", ru: "велосипед", en: "bicycle" }
+        };
+
+        function setLang(lang) {
+            currentLang = lang;
+            document.getElementById('currentLangBtn').innerHTML = `${i18n[lang].logo_title} <span>▼</span>`;
+            
+            const ids = [
+                'nav-about', 'nav-contact', 'info-title', 
+                'card1-title-front', 'card1-title-back', 'card1-text', 
+                'card2-title-front', 'card2-title-back', 'card2-text', 
+                'card3-title-front', 'card3-title-back', 'card3-text',
+                'how-title', 'step1-title', 'step1-text', 'step2-title', 'step2-text', 'step3-title', 'step3-text',
+                'cta-text', 'cta-btn', 'analyze-title', 'uploadBtn', 'result-title', 'contact-title', 'contact-text', 'footer-text'
+            ];
+            ids.forEach(id => {
+                const el = document.getElementById(id);
+                if(el) el.innerText = i18n[lang][id.replace(/-/g, '_')];
+            });
+
+            document.getElementById('label-choose').innerHTML = `📁 ${i18n[lang].choose}`;
+            if (fileInput.files.length === 0) document.getElementById('fileName').innerText = i18n[lang].no_file;
+            if (lastCountsData) renderAnalysis(lastCountsData);
+        }
+
+        // --- ЛОГІКА АНАЛІЗУ ---
+        const fileInput = document.getElementById('fileInput');
+        const fileNameDisplay = document.getElementById('fileName');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const loader = document.getElementById('loader');
+        const resultContainer = document.getElementById('resultContainer');
+        const resultImg = document.getElementById('resultImg');
+        const statsRow = document.getElementById('statsRow');
+        const analysisText = document.getElementById('analysisText');
+        let lastCountsData = null;
+
+        fileInput.addEventListener('change', () => {
+            if (fileInput.files.length > 0) fileNameDisplay.textContent = fileInput.files[0].name;
+            else fileNameDisplay.textContent = i18n[currentLang].no_file;
+        });
+
+        uploadBtn.addEventListener('click', async () => {
+            if (fileInput.files.length === 0) return alert(i18n[currentLang].choose + "!");
+            
+            const formData = new FormData(); formData.append("file", fileInput.files[0]);
+            uploadBtn.disabled = true; loader.style.display = 'block'; resultContainer.style.display = 'none';
+
+            try {
+                const response = await fetch('/analyze', { method: 'POST', body: formData });
+                if (!response.ok) throw new Error("Server error");
+                const data = await response.json();
+                
+                resultImg.src = "data:image/jpeg;base64," + data.image;
+                lastCountsData = data.counts;
+                renderAnalysis(lastCountsData);
+                resultContainer.style.display = 'block';
+                setTimeout(() => resultContainer.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+            } catch (error) {
+                alert(i18n[currentLang].error);
+            } finally {
+                uploadBtn.disabled = false; loader.style.display = 'none';
+            }
+        });
+
+        function renderAnalysis(counts) {
+            statsRow.innerHTML = ""; let textParts = [];
+            const keys = Object.keys(counts);
+            if (keys.length === 0) return analysisText.innerText = i18n[currentLang].analysis_empty;
+
+            keys.forEach(objName => {
+                const count = counts[objName];
+                let translatedObj = objectDict[objName] ? objectDict[objName][currentLang] : objName;
+                statsRow.innerHTML += `<div class="stat-badge">${translatedObj} <span>${count}</span></div>`;
+                textParts.push(`${translatedObj} (${count} шт.)`);
+            });
+            analysisText.innerText = i18n[currentLang].analysis_prefix + textParts.join(', ') + ".";
+        }
+        
+        setLang('uk');
+    </script>
+</body>
+</html>
